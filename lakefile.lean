@@ -56,9 +56,14 @@ extern_lib libleanffi pkg := do
   -- our own `ffi.c`
   let ffiO ← ffi.o.fetch
 
-  if !(←System.FilePath.pathExists "EthereumTests") then
+  -- Relative to this package, not the working directory: as a dependency, the cwd is the
+  -- dependent project's root, where this check never succeeds and a bare `git submodule
+  -- update --init` would fetch that project's submodules.
+  if !(←System.FilePath.pathExists (pkg.dir / "EthereumTests")) then
     dbg_trace s!"Cloning EthereumTests into a submodule."
-    discard <| IO.Process.run {cmd := "git", args := #["submodule", "update", "--init"]}
+    discard <| IO.Process.run {
+      cmd := "git", args := #["submodule", "update", "--init", "EthereumTests"],
+      cwd := pkg.dir }
 
   let name := nameToStaticLib "leanffi"
   buildStaticLib (pkg.staticLibDir / name) #[sha256O, keccak256, ffiO]
