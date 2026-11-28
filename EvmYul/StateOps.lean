@@ -48,6 +48,14 @@ def balance {τ} (self : State τ) (k : UInt256) : State τ × UInt256 :=
   let addr := AccountAddress.ofUInt256 k
   (self.addAccessedAccount addr, self.accountMap.get? addr |>.elim ⟨0⟩ (·.balance))
 
+/-- Byte image of an account's code: the EVM bytecode, or the separately
+carried `codeBytes` for a Yul account (whose `code` is an AST). Provided for
+open-world simulation clients; the package's own semantics do not use it. -/
+def accountCodeImage {τ} (account : Account τ) : ByteArray :=
+  match τ with
+  | .EVM => account.code
+  | .Yul => account.codeBytes
+
 def initialiseAccount (addr : AccountAddress) (self : State .EVM) : State .EVM :=
   if self.accountExists addr then self else self.updateAccount addr default
 

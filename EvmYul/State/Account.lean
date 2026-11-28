@@ -25,6 +25,10 @@ structure PersistentAccountState (τ : OperationType) where
   balance  : UInt256
   storage  : Storage
   code     : (Yul.Ast.contractCode τ)
+  /-- Byte image of the account's code as observed across an open external
+  boundary. For `.Yul` accounts `code` is an AST, so this field carries the
+  bytes separately; no Yul or EVM operation of this package reads it. -/
+  codeBytes : ByteArray := default
   deriving BEq, Inhabited, Repr
 
 /--
@@ -43,6 +47,8 @@ a Merkle Tree. KEVM implemets it as just an key/value map.
 
 For now, we assume no global map `GM` with which `GM[code_hash] ≡ code`.
 - `code`
+- `codeBytes` -- byte image of the code for open-world snapshots; inert for
+  this package's semantics (defaults to empty).
 -/
 structure Account (τ : OperationType) extends PersistentAccountState τ where
   tstorage : Storage

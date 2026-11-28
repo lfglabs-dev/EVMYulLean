@@ -590,7 +590,8 @@ def preImpliesPost (entry : TestEntry) (fork : EVM.Fork := .Cancun)
       |>.option resultState.accountMap ProcessedBlock.σ
     let result : PersistentAccountMap .EVM :=
       lastAccountMap.foldl
-        (λ r addr ⟨⟨nonce, balance, storage, code⟩, _, _⟩ ↦ r.insert addr ⟨nonce, balance, storage, code⟩) default
+        (λ r addr ⟨⟨nonce, balance, storage, code, codeBytes⟩, _, _⟩ ↦
+          r.insert addr ⟨nonce, balance, storage, code, codeBytes⟩) default
     let persistentAccountMap := resultState.accountMap.toPersistentAccountMap
     match entry.postState with
       | .Map post =>
