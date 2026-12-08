@@ -215,11 +215,7 @@ def swap (n : ℕ) : Transformer .EVM :=
     .error .StackUnderflow
 
 -- TODO: Yul halting for `SELFDESTRUCT`
-def step {τ : OperationType} (op : Operation τ) (arg : Option (UInt256 × Nat) := .none) : Transformer τ := Id.run do
-  let _ : Id Unit := -- For debug logging
-    match τ with
-      | .EVM => pure ()
-      | .Yul => pure ()
+def step {τ : OperationType} (op : Operation τ) (arg : Option (UInt256 × Nat) := .none) : Transformer τ :=
   match τ, op with
     -- TODO: Revisit STOP, this is likely not the best way to do it.
     | τ, .STOP =>
