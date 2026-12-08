@@ -109,7 +109,10 @@ lemma FunctionDefinition.sizeOf_body_succ_lt_sizeOf : sizeOf (FunctionDefinition
   cases f
   unfold body
   simp +arith
-  exact le_add_right List.zero_lt_sizeOf
+  -- `List.zero_lt_sizeOf` is stated for `instSizeOfDefault`; with `Identifier` reducible the
+  -- parameter list uses `String`'s `SizeOf`, so split the list directly.
+  rename_i params _ _
+  cases params <;> simp +arith
 
 /--
   The size of the head of a list of statements is less than the size of a block containing the whole list.
