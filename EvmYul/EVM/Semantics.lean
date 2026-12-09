@@ -1,5 +1,4 @@
 import Mathlib.Data.BitVec
-import Mathlib.Data.Array.Defs
 import Mathlib.Data.Finmap
 import Mathlib.Data.List.Defs
 import EvmYul.Data.Stack
@@ -790,7 +789,10 @@ def Θ (fuel : Nat)
   let (createdAccounts, z, σ'', g', A'', out) ←
     match c with
       | ToExecute.Precompiled p =>
-        match p with
+        -- Dispatch on the address's numeric value: every precompile number is below
+        -- `AccountAddress.size`, so `p.val = n ↔ p = n`. (Lean 4.36 no longer elaborates
+        -- literal patterns at `Fin AccountAddress.size` against an opaque `size`.)
+        match p.val with
           | 1  => .ok <| (∅, Ξ_ECREC σ₁ g A I)
           | 2  => .ok <| (∅, Ξ_SHA256 σ₁ g A I)
           | 3  => .ok <| (∅, Ξ_RIP160 σ₁ g A I)

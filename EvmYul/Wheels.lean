@@ -50,7 +50,10 @@ def toHex (bytes : ByteArray) : String :=
 instance : Repr ByteArray where
   reprPrec s _ := toHex s
 
-def Identifier := String
+/-- Reducible so that terms such as `Expr.Var "x"` (a `String` literal where an `Identifier`
+is expected) stay type-correct at instance transparency, which Lean 4.36's `simp` requires
+before it unfolds `Yul.eval`/`Yul.exec` on them. -/
+abbrev Identifier := String
 instance : ToString Identifier := inferInstanceAs (ToString String)
 instance : Inhabited Identifier := inferInstanceAs (Inhabited String)
 instance : DecidableEq Identifier := inferInstanceAs (DecidableEq String)

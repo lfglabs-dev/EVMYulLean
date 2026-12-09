@@ -41,6 +41,11 @@ instance : Coe (Fin UInt256.size) (BitVec 256) := ⟨BitVec.ofFin⟩
 theorem ext {a b : UInt256} (h : a.toBitVec = b.toBitVec) : a = b := by
   cases a; cases b; congr
 
+/-- Words are equal exactly when their bit vectors are (cf. core's `UInt64.toBitVec_inj`).
+As a simp lemma it keeps `TreeMap` key comparisons in the `k = k'` normal form. -/
+@[simp] theorem toBitVec_inj {a b : UInt256} : a.toBitVec = b.toBitVec ↔ a = b :=
+  ⟨ext, fun h => h ▸ rfl⟩
+
 theorem ext_val {a b : UInt256} (h : a.val = b.val) : a = b := by
   cases a with | mk a =>
   cases b with | mk b =>
