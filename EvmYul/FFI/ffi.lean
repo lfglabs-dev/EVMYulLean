@@ -1,3 +1,5 @@
+import EvmYul.SpongeHash.Keccak256
+
 namespace ffi
 
 @[extern "sha256"]
@@ -14,16 +16,15 @@ def BLAKE2 (d : ByteArray) : Except String ByteArray := do
   if d[212]! ∉ [0, 1].map Nat.toUInt8 then throw "error"
   return BLAKE2Compress d
 
-@[extern "memset_zero"]
+/-- Pure zero-filled `ByteArray` (no `@[extern]` override on proof path). -/
 def ByteArray.zeroes (n : USize) : ByteArray := ⟨Array.replicate n.toNat 0⟩
 
-@[extern "keccak256"]
-opaque keccak256 (input : @& ByteArray) (len : USize) : ByteArray
-
+/-- Pure, kernel-reducible 25-lane Ethereum `Keccak-256` (`Except` wrapper). -/
 def KECCAK256 (d : ByteArray) : Except String ByteArray :=
-  pure <| keccak256 d d.size.toUSize
+  pure <| EvmYul.SpongeHash.Keccak256.keccak256 d
 
+/-- Pure, kernel-reducible 25-lane Ethereum `Keccak-256` (zero `@[extern]` / `@[implemented_by]`). -/
 def KEC (data : ByteArray) : ByteArray :=
-  ffi.KECCAK256 data |>.toOption.getD .empty
+  EvmYul.SpongeHash.Keccak256.keccak256 data
 
 end ffi

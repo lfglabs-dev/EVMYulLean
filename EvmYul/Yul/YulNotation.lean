@@ -183,6 +183,7 @@ def parseFunction : String → PrimOp ⊕ Identifier
   | "selfbalance" => .inl .SELFBALANCE
   | "mload" => .inl .MLOAD
   | "mstore" => .inl .MSTORE
+  | "mstore8" => .inl .MSTORE8
   | "sload" => .inl .SLOAD
   | "sstore" => .inl .SSTORE
   | "msize" => .inl .MSIZE

@@ -1,5 +1,6 @@
 import EvmYul.UInt256
 import EvmYul.FFI.ffi
+import EvmYul.SpongeHash.Keccak256
 
 namespace EvmYul
 
@@ -19,18 +20,19 @@ def digestBytes : ℕ := 32
 
 /-- Keccak-f[1600] 24 round constants. -/
 def roundConstants : List UInt64 :=
-  [ 0x0000000000000001, 0x0000000000008082, 0x800000000000808a, 0x8000000080008000
-  , 0x000000000000808b, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009
-  , 0x000000000000008a, 0x0000000000000088, 0x0000000080008009, 0x000000008000000a
-  , 0x000000008000808b, 0x800000000000008b, 0x8000000000008089, 0x8000000000008003
-  , 0x8000000000008002, 0x8000000000000080, 0x000000000000800a, 0x800000008000000a
-  , 0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008
-  ]
+  EvmYul.SpongeHash.Keccak256.roundConstants
 
 /-- 64-bit left circular rotation (`rotl64`). -/
 def rotl64 (x : UInt64) (n : UInt64) : UInt64 :=
-  let s := n % 64
-  if s == 0 then x else (x <<< s) ||| (x >>> (64 - s))
+  EvmYul.SpongeHash.Keccak256.rotl64 x n
+
+/-- 100% pure, kernel-reducible 25-lane Ethereum `Keccak-256` (`ByteArray → ByteArray`).
+    Zero `@[extern]`, zero `@[implemented_by]`, zero axioms. -/
+def pureKeccak256 (msg : ByteArray) : ByteArray :=
+  EvmYul.SpongeHash.Keccak256.keccak256 msg
+
+theorem pureKeccak256_size (msg : ByteArray) : (pureKeccak256 msg).size = 32 :=
+  EvmYul.SpongeHash.Keccak256.keccak256_size msg
 
 /-- Extract the memory slice `[offset, offset + size)` hashed by `KECCAK256` (`0x20`).
     When `size = 0`, EVM `KECCAK256` hashes `ByteArray.empty` without reading memory. -/
@@ -41,7 +43,11 @@ def extractKeccakMemorySlice (mem : ByteArray) (offset size : ℕ) : ByteArray :
 def evalKeccak256SliceWith (hashFn : ByteArray → ByteArray) (mem : ByteArray) (offset size : ℕ) : ByteArray :=
   hashFn (extractKeccakMemorySlice mem offset size)
 
-/-- Runtime FFI-backed `KECCAK256` slice evaluation (`ffi.KEC`). -/
+/-- Pure kernel-reducible `KECCAK256` slice evaluation (`pureKeccak256`). -/
+def keccak256MemorySlicePure (mem : ByteArray) (offset size : ℕ) : ByteArray :=
+  evalKeccak256SliceWith pureKeccak256 mem offset size
+
+/-- Legacy alias (`ffi.KEC` now equals `pureKeccak256`). -/
 def keccak256MemorySliceFFI (mem : ByteArray) (offset size : ℕ) : ByteArray :=
   evalKeccak256SliceWith ffi.KEC mem offset size
 
@@ -79,6 +85,42 @@ theorem rate_plus_capacity_bytes : rateBytes + 2 * digestBytes = 200 := by
 /-- Theorem 6: `rotl64 x 0 = x` for every 64-bit lane word `x`. -/
 theorem rotl64_zero (x : UInt64) : rotl64 x 0 = x := by
   rfl
+
+/-! ### Ethereum `Keccak-256` Known-Answer Tests (Kernel-Verified) -/
+
+set_option maxRecDepth 200000 in
+/-- Empty message `""` -> `c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470`. -/
+theorem pureKeccak256_empty_kat :
+    (pureKeccak256 ByteArray.empty).data.toList =
+      [0xc5, 0xd2, 0x46, 0x01, 0x86, 0xf7, 0x23, 0x3c,
+       0x92, 0x7e, 0x7d, 0xb2, 0xdc, 0xc7, 0x03, 0xc0,
+       0xe5, 0x00, 0xb6, 0x53, 0xca, 0x82, 0x27, 0x3b,
+       0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70] := by
+  rfl
+
+set_option maxRecDepth 200000 in
+/-- `"abc"` -> `4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45`. -/
+theorem pureKeccak256_abc_kat :
+    (pureKeccak256 "abc".toUTF8).data.toList =
+      [0x4e, 0x03, 0x65, 0x7a, 0xea, 0x45, 0xa9, 0x4f,
+       0xc7, 0xd4, 0x7b, 0xa8, 0x26, 0xc8, 0xd6, 0x67,
+       0xc0, 0xd1, 0xe6, 0xe3, 0x3a, 0x64, 0xa0, 0x36,
+       0xec, 0x44, 0xf5, 0x8f, 0xa1, 0x2d, 0x6c, 0x45] := by
+  rfl
+
+-- Exact 135-byte single-byte-pad message (`0x00 ^ 135`) exercises `0x81` padding (`0x01 ^^^ 0x80`).
+#guard (pureKeccak256 ⟨Array.replicate 135 0⟩).data.toList ==
+  [0x29, 0xe3, 0x70, 0x4f, 0xee, 0xca, 0x7f, 0xb9,
+   0xba, 0x22, 0x9f, 0x0f, 0xa0, 0x4d, 0x9b, 0x36,
+   0x44, 0x9c, 0xf3, 0xad, 0x6e, 0x1d, 0x85, 0xd9,
+   0xcf, 0xff, 0x3a, 0x10, 0xdf, 0x9a, 0xbc, 0x3e]
+
+-- Exact 136-byte rate-boundary message (`0x00 ^ 136`) exercises 2-block padding (`0x01..0x80` in block 2).
+#guard (pureKeccak256 ⟨Array.replicate 136 0⟩).data.toList ==
+  [0x3a, 0x59, 0x12, 0xa7, 0xc5, 0xfa, 0xa0, 0x6e,
+   0xe4, 0xfe, 0x90, 0x62, 0x53, 0xe3, 0x39, 0x46,
+   0x7a, 0x9c, 0xe8, 0x7d, 0x53, 0x3c, 0x65, 0xbe,
+   0x3c, 0x15, 0xcb, 0x23, 0x1c, 0xdb, 0x25, 0xf9]
 
 end Specs
 

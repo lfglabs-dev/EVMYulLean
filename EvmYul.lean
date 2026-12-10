@@ -59,6 +59,7 @@ import EvmYul.Yul.Ast
 import EvmYul.Yul.Exception
 import EvmYul.Yul.GasInterpreter
 import EvmYul.Yul.Interpreter
+import EvmYul.Yul.LeaveRegressionTest
 import EvmYul.Yul.MachineState
 import EvmYul.Yul.MessageCallCombinator
 import EvmYul.Yul.PrimOps

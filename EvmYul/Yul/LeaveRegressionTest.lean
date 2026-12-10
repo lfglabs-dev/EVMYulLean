@@ -1,0 +1,108 @@
+import EvmYul.Yul.Interpreter
+
+/-!
+# Regression proofs for Yul `.Block` `.Checkpoint` short-circuiting (`leave`, `break`, `continue`)
+
+Verifies that:
+1. `exec` on `.Block` short-circuits immediately upon `.Checkpoint (.Leave ..)` so trailing
+   statements (including `revert(0, 0)` or `return(0, 32)`) never execute after `leave`.
+2. Calling a Yul function that hits `leave` before assigning its return variable returns `0`
+   (Yul spec zero-initialization) rather than reverting or panicking.
+3. `.For` loop `break` and `continue` checkpoints are still properly revived by `loop` without
+   leaking out of the loop into subsequent statements.
+-/
+
+namespace EvmYul.Yul.LeaveRegressionTest
+
+open EvmYul EvmYul.Yul EvmYul.Yul.Ast
+
+/-- Executing any statement on an already-checkpointed state preserves the checkpoint. -/
+theorem exec_checkpoint (fuel : Nat) (stmt : Stmt) (codeOverride : Option YulContract) (j : Jump) :
+    exec (fuel + 1) stmt codeOverride (.Checkpoint j) = .ok (.Checkpoint j) := by
+  simp only [exec]
+
+/-- Executing a block whose head produces `.Checkpoint j` short-circuits the tail immediately. -/
+theorem exec_block_short_circuit_checkpoint
+    (fuel : Nat) (head : Stmt) (tail : List Stmt) (codeOverride : Option YulContract)
+    (s : State) (j : Jump)
+    (hHead : exec fuel head codeOverride s = .ok (.Checkpoint j))
+    (hs : ∀ j', s ≠ .Checkpoint j') :
+    exec (fuel + 1) (.Block (head :: tail)) codeOverride s = .ok (.Checkpoint j) := by
+  cases s with
+  | OutOfFuel =>
+      simp only [exec, hHead]
+  | Checkpoint j' =>
+      exact absurd rfl (hs j')
+  | Ok sh st =>
+      simp only [exec, hHead]
+
+/-- Helper state with a single contract at `default` owner running `c`. -/
+private def mkTestState (c : YulContract) : State :=
+  let owner : AccountAddress := default
+  let acct : Account .Yul := { (default : Account .Yul) with code := c }
+  let shared : SharedState .Yul :=
+    { (default : SharedState .Yul) with
+      accountMap := (default : AccountMap .Yul).insert owner acct
+      executionEnv := { (default : ExecutionEnv .Yul) with codeOwner := owner, code := c } }
+  .Ok shared default
+
+/-- Contract where `f(x)` assigns `r := 7`, executes `leave`, and is followed by `revert(0, 0)`. -/
+private def leaveBeforeRevertContract : YulContract where
+  dispatcher := .Block []
+  functions :=
+    (∅ : Finmap (fun (_ : YulFunctionName) ↦ FunctionDefinition)).insert "f"
+      (.Def ["x"] ["r"] [
+        .Let ["r"] (some (.Lit (.ofNat 7))),
+        .If (.Var "x") [.Leave],
+        .ExprStmtCall (.Call (.inl .REVERT) [.Lit (.ofNat 0), .Lit (.ofNat 0)])
+      ])
+
+-- Regression: `leave` inside `if` short-circuits the trailing `revert(0, 0)` and returns `[7]`.
+#guard
+  match call 20 [.ofNat 1] (some "f") none (mkTestState leaveBeforeRevertContract) with
+  | .ok (_, rets) => rets == [.ofNat 7]
+  | .error _ => false
+
+/-- Contract where `g()` executes `leave` before assigning `r` (must zero-initialize `r` to `0`). -/
+private def leaveUninitializedRetContract : YulContract where
+  dispatcher := .Block []
+  functions :=
+    (∅ : Finmap (fun (_ : YulFunctionName) ↦ FunctionDefinition)).insert "g"
+      (.Def [] ["r"] [
+        .Leave,
+        .Let ["r"] (some (.Lit (.ofNat 99)))
+      ])
+
+-- Regression: early `leave` returns zero-initialized return variable `[0]`.
+#guard
+  match call 20 [] (some "g") none (mkTestState leaveUninitializedRetContract) with
+  | .ok (_, rets) => rets == [.ofNat 0]
+  | .error _ => false
+
+/-- Contract with a `.For` loop exercising both `continue` (skipping a `revert` in body while running `post`)
+    and `break` (exiting at `i == 3`, then running a post-loop statement `acc := acc + 100`). -/
+private def forBreakContinueContract : YulContract where
+  dispatcher := .Block []
+  functions :=
+    (∅ : Finmap (fun (_ : YulFunctionName) ↦ FunctionDefinition)).insert "loopTest"
+      (.Def [] ["acc"] [
+        .Let ["i"] (some (.Lit (.ofNat 0))),
+        .For (.Call (.inl .LT) [.Var "i", .Lit (.ofNat 10)])
+          [.Let ["i"] (some (.Call (.inl .ADD) [.Var "i", .Lit (.ofNat 1)]))]
+          [
+            .If (.Call (.inl .EQ) [.Var "i", .Lit (.ofNat 3)]) [.Break],
+            .If (.Call (.inl .EQ) [.Var "i", .Lit (.ofNat 1)])
+              [.Continue, .ExprStmtCall (.Call (.inl .REVERT) [.Lit (.ofNat 0), .Lit (.ofNat 0)])],
+            .Let ["acc"] (some (.Call (.inl .ADD) [.Var "acc", .Lit (.ofNat 10)]))
+          ],
+        .Let ["acc"] (some (.Call (.inl .ADD) [.Var "acc", .Lit (.ofNat 100)]))
+      ])
+
+-- Regression: `i = 0` adds `10`, `i = 1` continues (skipping `revert` and `+10`),
+-- `i = 2` adds `10`, `i = 3` breaks, and post-loop adds `100` -> `acc = 120`.
+#guard
+  match call 80 [] (some "loopTest") none (mkTestState forBreakContinueContract) with
+  | .ok (_, rets) => rets == [.ofNat 120]
+  | .error _ => false
+
+end EvmYul.Yul.LeaveRegressionTest

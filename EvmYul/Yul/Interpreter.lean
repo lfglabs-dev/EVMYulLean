@@ -291,7 +291,7 @@ def primCall (fuel : ℕ) (s₀ : State) (prim : Operation .Yul) (args : List Li
           match fOpt with
           | .none => .error (.MissingContractFunction (yulFunctionNameOption.getD ".none"))
           | .some f =>
-            let s₁ := 👌 s.initcall f.params args
+            let s₁ := 👌 (s.initcall (f.rets ++ f.params) (f.rets.map (fun _ => ⟨0⟩) ++ args))
             match exec fuel' (.Block f.body) codeOverride s₁ with
               | .error e => .error e
               | .ok s₂ =>
@@ -399,12 +399,16 @@ def primCall (fuel : ℕ) (s₀ : State) (prim : Operation .Yul) (args : List Li
     match fuel with
     | 0 => .error .OutOfFuel
     | .succ fuel' =>
-      match stmt with
+      match s with
+      | .Checkpoint j => .ok (.Checkpoint j)
+      | _ =>
+        match stmt with
         | .Block [] => .ok s
         | .Block (stmt :: stmts) =>
           let s₁ := exec fuel' stmt codeOverride s
           match s₁ with
             | .error e => .error e
+            | .ok (.Checkpoint j) => .ok (.Checkpoint j)
             | .ok s₁ => exec fuel' (.Block stmts) codeOverride s₁
 
         | .Let vars exprOption =>
