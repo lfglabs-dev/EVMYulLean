@@ -30,6 +30,19 @@ The semantic function `step`:
 EvmYul/EVM/Semantics.lean
 ```
 
+### Keccak and bytecode proofs
+
+[`MachineState.keccak256`](EvmYul/MachineStateOps.lean) reads EVM memory with
+zero padding. Its digest and the compatibility functions `ffi.KEC` and
+`ffi.KECCAK256` use the same [pure Lean Keccak-256](EvmYul/FFI/ffi.lean).
+The module name is historical: these functions do not call C. Other primitives,
+including SHA-256, still use external functions.
+
+[`PureKeccak256.lean`](EvmYul/Specs/PureKeccak256.lean) checks known answers,
+rate-boundary padding and memory slices. For bytecode execution proofs, see
+[`XReaches` and the block lemmas](EvmYul/EVM/Proof/Block.lean). Interpreter
+fuel limits recursion; execution gas is accounted for separately by the EVM.
+
 ## Yul
 The ADT `Stmt` mutually defined with `Expr` and `FunctionDefinition` describing Yul:
 ```
@@ -45,6 +58,12 @@ The semantic function `exec` mutually defined with `eval` (and some misc. functi
 ```
 EvmYul/Yul/Interpreter.lean
 ```
+
+Yul function calls initialize their return variables to zero. A `leave`
+propagates out of the remaining statements of the function, preserving values
+assigned before the exit. See the [regression cases](EvmYul/Yul/LeaveRegressionTest.lean).
+Run `lake build EvmYul.Specs.PureKeccak256 EvmYul.Yul.LeaveRegressionTest`
+to check both modules.
 
 ## Conformance testing
 A git submodule with EVM conformance tests is in:

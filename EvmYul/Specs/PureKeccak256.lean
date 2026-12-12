@@ -1,12 +1,13 @@
 import EvmYul.UInt256
 import EvmYul.FFI.ffi
 import EvmYul.SpongeHash.Keccak256
+import EvmYul.Wheels
 
 namespace EvmYul
 
 namespace Specs
 
-/-- Selectable Keccak-256 execution backend: pure kernel-reducible specification vs runtime C FFI. -/
+/-- Legacy backend labels. Both public Keccak entry points now use pure Lean. -/
 inductive HashBackend where
   | PureKernel
   | RuntimeFFI
@@ -34,10 +35,18 @@ def pureKeccak256 (msg : ByteArray) : ByteArray :=
 theorem pureKeccak256_size (msg : ByteArray) : (pureKeccak256 msg).size = 32 :=
   EvmYul.SpongeHash.Keccak256.keccak256_size msg
 
-/-- Extract the memory slice `[offset, offset + size)` hashed by `KECCAK256` (`0x20`).
-    When `size = 0`, EVM `KECCAK256` hashes `ByteArray.empty` without reading memory. -/
+/-- Read the same zero-padded bytes as `MachineState.keccak256` for sizes below 2^64.
+    A zero-length request does not access memory. -/
 def extractKeccakMemorySlice (mem : ByteArray) (offset size : ℕ) : ByteArray :=
-  if size = 0 then ByteArray.empty else mem.extract offset (offset + size)
+  if size = 0 then ByteArray.empty else mem.readWithPadding offset size
+
+theorem extractKeccakMemorySlice_of_ne_zero (mem : ByteArray) (offset size : ℕ) (h : size ≠ 0) :
+    extractKeccakMemorySlice mem offset size = mem.readWithPadding offset size := by
+  simp [extractKeccakMemorySlice, h]
+
+#guard (extractKeccakMemorySlice ⟨#[7]⟩ 0 2).data == #[7, 0]
+#guard (extractKeccakMemorySlice ⟨#[7]⟩ 2 2).data == #[0, 0]
+#guard (extractKeccakMemorySlice ⟨#[7, 8]⟩ 1 1).data == #[8]
 
 /-- Total, pure specification of EVM `KECCAK256` over a memory slice parameterized by a digest function. -/
 def evalKeccak256SliceWith (hashFn : ByteArray → ByteArray) (mem : ByteArray) (offset size : ℕ) : ByteArray :=
