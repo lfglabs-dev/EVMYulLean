@@ -183,6 +183,7 @@ def parseFunction : String → PrimOp ⊕ Identifier
   | "selfbalance" => .inl .SELFBALANCE
   | "mload" => .inl .MLOAD
   | "mstore" => .inl .MSTORE
+  | "mstore8" => .inl .MSTORE8
   | "sload" => .inl .SLOAD
   | "sstore" => .inl .SSTORE
   | "msize" => .inl .MSIZE
@@ -268,7 +269,7 @@ partial def translateStmt (stmt : TSyntax `stmt) : TermElabM Term :=
     let expr ← translateExpr expr
     let switchCases ← cases.mapM translateCase
     let dflt ← match dflt with
-                 | .none => `([.Break])
+                 | .none => `([])
                  | .some dflt => `([$(← translateDefault dflt),*])
     `(Stmt.Switch $expr [$switchCases,*] $dflt)
 
