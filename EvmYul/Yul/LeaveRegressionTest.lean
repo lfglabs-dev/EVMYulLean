@@ -1,4 +1,5 @@
 import EvmYul.Yul.Interpreter
+import EvmYul.Yul.YulNotation
 
 /-!
 # Regression proofs for Yul `.Block` `.Checkpoint` short-circuiting (`leave`, `break`, `continue`)
@@ -36,15 +37,15 @@ theorem exec_block_short_circuit_checkpoint
   | Ok sh st =>
       simp only [exec, hHead]
 
-/-- Helper state with a single contract at `default` owner running `c`. -/
+/-- Helper state with a single contract at `Inhabited.default` owner running `c`. -/
 private def mkTestState (c : YulContract) : State :=
-  let owner : AccountAddress := default
-  let acct : Account .Yul := { (default : Account .Yul) with code := c }
+  let owner : AccountAddress := Inhabited.default
+  let acct : Account .Yul := { (Inhabited.default : Account .Yul) with code := c }
   let shared : SharedState .Yul :=
-    { (default : SharedState .Yul) with
-      accountMap := (default : AccountMap .Yul).insert owner acct
-      executionEnv := { (default : ExecutionEnv .Yul) with codeOwner := owner, code := c } }
-  .Ok shared default
+    { (Inhabited.default : SharedState .Yul) with
+      accountMap := (Inhabited.default : AccountMap .Yul).insert owner acct
+      executionEnv := { (Inhabited.default : ExecutionEnv .Yul) with codeOwner := owner, code := c } }
+  .Ok shared Inhabited.default
 
 /-- Contract where `f(x)` assigns `r := 7`, executes `leave`, and is followed by `revert(0, 0)`. -/
 private def leaveBeforeRevertContract : YulContract where
@@ -134,6 +135,27 @@ private def switchResult (input : Nat) :=
 
 #guard [0, 3].all fun input =>
   match switchResult input with
+  | .error (.Revert bytes) => bytes.size == 0
+  | _ => false
+
+private def unmatchedSwitch : YulContract where
+  dispatcher := <s { switch 2 case 1 { mstore(0, 1) } revert(0, 0) } >
+  functions := ∅
+
+#guard match callDispatcher 40 none (mkTestState unmatchedSwitch) with
+  | .error (.Revert bytes) => bytes.size == 0
+  | _ => false
+
+private def loopSwitch : YulContract where
+  dispatcher := <s {
+    for {} 1 {} {
+      switch 2 case 1 { break }
+      revert(0, 0)
+    }
+  } >
+  functions := ∅
+
+#guard match callDispatcher 40 none (mkTestState loopSwitch) with
   | .error (.Revert bytes) => bytes.size == 0
   | _ => false
 

@@ -269,7 +269,7 @@ partial def translateStmt (stmt : TSyntax `stmt) : TermElabM Term :=
     let expr ← translateExpr expr
     let switchCases ← cases.mapM translateCase
     let dflt ← match dflt with
-                 | .none => `([.Break])
+                 | .none => `([])
                  | .some dflt => `([$(← translateDefault dflt),*])
     `(Stmt.Switch $expr [$switchCases,*] $dflt)
 
