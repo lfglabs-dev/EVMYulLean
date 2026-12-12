@@ -1,7 +1,7 @@
 import EvmYul.UInt256
 import EvmYul.FFI.ffi
 import EvmYul.SpongeHash.Keccak256
-import EvmYul.Wheels
+import EvmYul.MachineStateOps
 
 namespace EvmYul
 
@@ -40,9 +40,16 @@ theorem pureKeccak256_size (msg : ByteArray) : (pureKeccak256 msg).size = 32 :=
 def extractKeccakMemorySlice (mem : ByteArray) (offset size : ℕ) : ByteArray :=
   if size = 0 then ByteArray.empty else mem.readWithPadding offset size
 
-theorem extractKeccakMemorySlice_of_ne_zero (mem : ByteArray) (offset size : ℕ) (h : size ≠ 0) :
+theorem extractKeccakMemorySlice_eq (mem : ByteArray) (offset size : ℕ) :
     extractKeccakMemorySlice mem offset size = mem.readWithPadding offset size := by
-  simp [extractKeccakMemorySlice, h]
+  by_cases h : size = 0
+  · subst size
+    have hzero : mem.readWithoutPadding offset 0 = ByteArray.empty := by
+      unfold ByteArray.readWithoutPadding
+      split <;> simp
+    simp [extractKeccakMemorySlice, ByteArray.readWithPadding, hzero, ffi.ByteArray.zeroes]
+    rfl
+  · simp [extractKeccakMemorySlice, h]
 
 #guard (extractKeccakMemorySlice ⟨#[7]⟩ 0 2).data == #[7, 0]
 #guard (extractKeccakMemorySlice ⟨#[7]⟩ 2 2).data == #[0, 0]
@@ -55,6 +62,13 @@ def evalKeccak256SliceWith (hashFn : ByteArray → ByteArray) (mem : ByteArray) 
 /-- Pure kernel-reducible `KECCAK256` slice evaluation (`pureKeccak256`). -/
 def keccak256MemorySlicePure (mem : ByteArray) (offset size : ℕ) : ByteArray :=
   evalKeccak256SliceWith pureKeccak256 mem offset size
+
+theorem machine_keccak256_eq (state : MachineState) (offset size : UInt256) :
+    (state.keccak256 offset size).1 = UInt256.ofNat (fromByteArrayBigEndian
+      (keccak256MemorySlicePure state.memory offset.toNat size.toNat)) := by
+  unfold keccak256MemorySlicePure evalKeccak256SliceWith
+  rw [extractKeccakMemorySlice_eq]
+  rfl
 
 /-- Legacy alias (`ffi.KEC` now equals `pureKeccak256`). -/
 def keccak256MemorySliceFFI (mem : ByteArray) (offset size : ℕ) : ByteArray :=
