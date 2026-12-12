@@ -131,6 +131,16 @@ theorem pureKeccak256_abc_kat :
    0x7a, 0x9c, 0xe8, 0x7d, 0x53, 0x3c, 0x65, 0xbe,
    0x3c, 0x15, 0xcb, 0x23, 0x1c, 0xdb, 0x25, 0xf9]
 
+private def sequenceDigest (size : Nat) : Nat :=
+  fromByteArrayBigEndian (pureKeccak256 ⟨((List.range size).map UInt8.ofNat).toArray⟩)
+
+#guard sequenceDigest 64 == 0x002030bde3d4cf89919649775cd71875c4d0ab1708a380e03fefc3a28aa24831
+#guard sequenceDigest 65 == 0x64578d7b8ae53c452c57b27375f3827854a7ead6448dc566d77a6673701f50d3
+#guard sequenceDigest 135 == 0xcbdfd9dee5faad3818d6b06f95a219fd290b0e1706f6a82e5a595b9ce9faca62
+#guard sequenceDigest 136 == 0x7ce759f1ab7f9ce437719970c26b0a66ff11fe3e38e17df89cf5d29c7d7f807e
+#guard sequenceDigest 137 == 0xac73d4fae68b8453f764007c1a20ce95994187861f0c3227a3a8e99a73a3b1db
+#guard sequenceDigest 272 == 0xfdf2ec49e749960d3c8521a0219af8d03e30e2b3bf19bd16150ee0eaf133d66e
+
 end Specs
 
 end EvmYul
