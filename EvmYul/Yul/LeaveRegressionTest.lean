@@ -17,6 +17,38 @@ namespace EvmYul.Yul.LeaveRegressionTest
 
 open EvmYul EvmYul.Yul EvmYul.Yul.Ast
 
+theorem switch_selected (fuel : Nat) (cond : Expr) (branches : List (Literal × List Stmt))
+    (fallback body : List Stmt) (contract : Option YulContract) (shared : SharedState .Yul)
+    (store : VarStore) (next : State) (value tag : Literal)
+    (heval : eval fuel cond contract (.Ok shared store) = .ok (next, value))
+    (hmatch : branches.find? (fun branch => branch.1 == value) = some (tag, body)) :
+    exec (fuel + 1) (.Switch cond branches fallback) contract (.Ok shared store) =
+      exec fuel (.Block body) contract next := by
+  simp only [exec, heval, hmatch]
+
+theorem loop_leave (fuel : Nat) (cond : Expr) (post body : List Stmt)
+    (contract : Option YulContract) (shared final : SharedState .Yul)
+    (store saved : VarStore) (next : State) (value : Literal)
+    (heval : eval fuel cond contract (.Ok shared store) = .ok (next, value))
+    (htrue : value ≠ ⟨0⟩)
+    (hbody : exec fuel (.Block body) contract next = .ok (.Checkpoint (.Leave final saved))) :
+    loop (fuel + 2) cond post body contract (.Ok shared store) =
+      .ok (.Checkpoint (.Leave final saved)) := by
+  simp only [loop, State.mkOk, heval, htrue, ↓reduceIte, hbody, State.overwrite?]
+
+theorem call_leave (fuel : Nat) (args : List Literal) (name : YulFunctionName)
+    (shared final : SharedState .Yul) (store saved : VarStore) (account : Account .Yul)
+    (fn : FunctionDefinition) (contract : Option YulContract)
+    (haccount : shared.accountMap.get? shared.executionEnv.codeOwner = some account)
+    (hfn : (contract.getD account.code).functions.lookup name = some fn)
+    (hbody : exec fuel (.Block fn.body) contract
+      ((State.Ok shared store).initcall (fn.rets ++ fn.params)
+        (fn.rets.map (fun _ => ⟨0⟩) ++ args)).mkOk = .ok (.Checkpoint (.Leave final saved))) :
+    call (fuel + 1) args (some name) contract (.Ok shared store) =
+      .ok (.Ok final store, fn.rets.map (State.Ok final saved).lookup!) := by
+  simp only [call, State.sharedState, State.executionEnv, haccount, hfn, hbody]
+  rfl
+
 /-- Executing any statement on an already-checkpointed state preserves the checkpoint. -/
 theorem exec_checkpoint (fuel : Nat) (stmt : Stmt) (codeOverride : Option YulContract) (j : Jump) :
     exec (fuel + 1) stmt codeOverride (.Checkpoint j) = .ok (.Checkpoint j) := by
@@ -108,6 +140,19 @@ private def forBreakContinueContract : YulContract where
 
 private def revertStmt : Stmt :=
   .ExprStmtCall (.Call (.inl .REVERT) [.Lit (.ofNat 0), .Lit (.ofNat 0)])
+
+private def loopLeaveContract : YulContract where
+  dispatcher := .Block []
+  functions :=
+    (∅ : Finmap (fun (_ : YulFunctionName) ↦ FunctionDefinition)).insert "early"
+      (.Def [] ["result"] [
+        .For (.Lit (.ofNat 1)) [revertStmt] [.Leave, revertStmt],
+        revertStmt
+      ])
+
+#guard match call 20 [] (some "early") none (mkTestState loopLeaveContract) with
+  | .ok (_, rets) => rets == [.ofNat 0]
+  | _ => false
 
 private def switchContract : YulContract where
   dispatcher := .Block []

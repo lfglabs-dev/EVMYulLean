@@ -2,6 +2,7 @@ import EvmYul.UInt256
 import EvmYul.FFI.ffi
 import EvmYul.SpongeHash.Keccak256
 import EvmYul.MachineStateOps
+import EvmYul.EVM.Proof.Memory
 
 namespace EvmYul
 
@@ -55,7 +56,7 @@ theorem extractKeccakMemorySlice_eq (mem : ByteArray) (offset size : ℕ) :
 #guard (extractKeccakMemorySlice ⟨#[7]⟩ 2 2).data == #[0, 0]
 #guard (extractKeccakMemorySlice ⟨#[7, 8]⟩ 1 1).data == #[8]
 
-/-- Total, pure specification of EVM `KECCAK256` over a memory slice parameterized by a digest function. -/
+/-- Pure slice evaluation within the machine's `readWithPadding` size domain. -/
 def evalKeccak256SliceWith (hashFn : ByteArray → ByteArray) (mem : ByteArray) (offset size : ℕ) : ByteArray :=
   hashFn (extractKeccakMemorySlice mem offset size)
 
@@ -68,6 +69,44 @@ theorem machine_keccak256_eq (state : MachineState) (offset size : UInt256) :
       (keccak256MemorySlicePure state.memory offset.toNat size.toNat)) := by
   unfold keccak256MemorySlicePure evalKeccak256SliceWith
   rw [extractKeccakMemorySlice_eq]
+  rfl
+
+def paddedBytes (memory : ByteArray) (offset size : Nat) : ByteArray :=
+  ⟨memory.data.extract offset (offset + size) ++
+    Array.replicate (size - (memory.size - offset)) 0⟩
+
+theorem read_paddedBytes (memory : ByteArray) (offset size : Nat)
+    (hsize : size < 2 ^ 64) (hplatform : size < 2 ^ System.Platform.numBits) :
+    memory.readWithPadding offset size = paddedBytes memory offset size := by
+  have hread : memory.readWithoutPadding offset size = memory.extract offset (offset + size) := by
+    unfold ByteArray.readWithoutPadding
+    split
+    · ext1
+      rw [ByteArray.data_extract, Array.extract_eq_empty_of_le (by rw [ByteArray.size_data]; omega)]
+      rfl
+    · ext index <;> simp; omega
+  unfold ByteArray.readWithPadding
+  rw [ite_eq_right (by omega), hread]
+  ext1
+  simp only [ByteArray.data_append, ffi.ByteArray.zeroes, paddedBytes]
+  have hlen : (memory.extract offset (offset + size)).size ≤ size := by simp; omega
+  have hsmall := Nat.lt_of_le_of_lt hlen hplatform
+  simp only [ByteArray.data_extract, USize.toNat, BitVec.natCast_eq_ofNat]
+  rw [BitVec.toNat_sub_of_le]
+  · simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hplatform, Nat.mod_eq_of_lt hsmall]
+    congr 2
+    simp; omega
+  · simpa only [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hplatform,
+      Nat.mod_eq_of_lt hsmall] using hlen
+
+theorem machine_keccak256_result (state : MachineState) (offset size : UInt256)
+    (hsize : size.toNat < 2 ^ 64) (hplatform : size.toNat < 2 ^ System.Platform.numBits) :
+    state.keccak256 offset size =
+      (UInt256.ofNat (fromByteArrayBigEndian
+        (pureKeccak256 (paddedBytes state.memory offset.toNat size.toNat))),
+       { state with activeWords := UInt256.ofNat (MachineState.M state.activeWords.toNat offset.toNat size.toNat) }) := by
+  unfold MachineState.keccak256
+  rw [read_paddedBytes _ _ _ hsize hplatform]
   rfl
 
 /-- Legacy alias (`ffi.KEC` now equals `pureKeccak256`). -/

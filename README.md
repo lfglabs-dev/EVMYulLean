@@ -39,7 +39,11 @@ The module name is historical: these functions do not call C. Other primitives,
 including SHA-256, still use external functions.
 
 [`PureKeccak256.lean`](EvmYul/Specs/PureKeccak256.lean) checks known answers,
-rate-boundary padding and memory slices. The empty and `abc` examples are
+rate-boundary padding and memory slices. `machine_keccak256_result` gives
+both the digest of the available bytes followed by zeroes and the complete
+updated machine state. The requested length must fit the host `USize` and
+be below 2⁶⁴; larger reads are outside the executable model's domain.
+The empty and `abc` examples are
 kernel equalities. The `#guard` vectors are executable tests: for sizes 64,
 65, 135, 136, 137 and 272, byte `i` is `i mod 256`. Expected digests were
 cross-checked with PyCryptodome Keccak-256 and Foundry `cast keccak`.
