@@ -39,7 +39,11 @@ The module name is historical: these functions do not call C. Other primitives,
 including SHA-256, still use external functions.
 
 [`PureKeccak256.lean`](EvmYul/Specs/PureKeccak256.lean) checks known answers,
-rate-boundary padding and memory slices. For bytecode execution proofs, see
+rate-boundary padding and memory slices. The empty and `abc` examples are
+kernel equalities. The `#guard` vectors are executable tests: for sizes 64,
+65, 135, 136, 137 and 272, byte `i` is `i mod 256`. Expected digests were
+cross-checked with PyCryptodome Keccak-256 and Foundry `cast keccak`.
+For bytecode execution proofs, see
 [`XReaches` and the block lemmas](EvmYul/EVM/Proof/Block.lean). Interpreter
 fuel limits recursion; execution gas is accounted for separately by the EVM.
 
@@ -59,7 +63,8 @@ The semantic function `exec` mutually defined with `eval` (and some misc. functi
 EvmYul/Yul/Interpreter.lean
 ```
 
-Yul function calls initialize their return variables to zero. A `leave`
+Yul function calls initialize their return variables to zero. A `switch`
+executes only the first matching case, or the default if no case matches. A `leave`
 propagates out of the remaining statements of the function, preserving values
 assigned before the exit. See the [regression cases](EvmYul/Yul/LeaveRegressionTest.lean).
 Run `lake build EvmYul.Specs.PureKeccak256 EvmYul.Yul.LeaveRegressionTest`

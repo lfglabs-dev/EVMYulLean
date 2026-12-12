@@ -105,4 +105,36 @@ private def forBreakContinueContract : YulContract where
   | .ok (_, rets) => rets == [.ofNat 120]
   | .error _ => false
 
+private def revertStmt : Stmt :=
+  .ExprStmtCall (.Call (.inl .REVERT) [.Lit (.ofNat 0), .Lit (.ofNat 0)])
+
+private def switchContract : YulContract where
+  dispatcher := .Block []
+  functions :=
+    (∅ : Finmap (fun (_ : YulFunctionName) ↦ FunctionDefinition)).insert "select"
+      (.Def ["input"] ["result"] [
+        .Switch (.Var "input") [
+          (.ofNat 0, [revertStmt]),
+          (.ofNat 1, [.Let ["result"] (some (.Lit (.ofNat 7))), .Leave]),
+          (.ofNat 2, [.Switch (.Var "input") [(.ofNat 2, [.Leave])] [revertStmt]])
+        ] [revertStmt],
+        revertStmt
+      ])
+
+private def switchResult (input : Nat) :=
+  call 40 [.ofNat input] (some "select") none (mkTestState switchContract)
+
+#guard match switchResult 1 with
+  | .ok (_, rets) => rets == [.ofNat 7]
+  | _ => false
+
+#guard match switchResult 2 with
+  | .ok (_, rets) => rets == [.ofNat 0]
+  | _ => false
+
+#guard [0, 3].all fun input =>
+  match switchResult input with
+  | .error (.Revert bytes) => bytes.size == 0
+  | _ => false
+
 end EvmYul.Yul.LeaveRegressionTest
