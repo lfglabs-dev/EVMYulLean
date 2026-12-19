@@ -1,6 +1,6 @@
 import Std.Data.TreeMap
 import Std.Data.TreeSet
-import Mathlib.Data.Finset.Basic
+import EvmYul.Imports.Finset
 
 import EvmYul.State.ExecutionEnv
 import EvmYul.State.Substate

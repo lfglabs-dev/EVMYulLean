@@ -3,7 +3,7 @@ import EvmYul.StateOps
 import EvmYul.MachineStateOps
 import EvmYul.MachineState
 import EvmYul.Operations
-import Mathlib.Data.List.Intervals
+import EvmYul.Imports.Intervals
 
 namespace EvmYul
 

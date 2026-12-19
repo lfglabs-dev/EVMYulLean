@@ -18,7 +18,7 @@ TODO - All of this is very ugly.
 -/
 
 import Std.Data.TreeMap
-import Mathlib.Data.Multiset.Sort
+import EvmYul.Imports.MultisetSort
 
 import EvmYul.Wheels
 import EvmYul.State.TrieRoot

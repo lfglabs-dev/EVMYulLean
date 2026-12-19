@@ -1,7 +1,7 @@
 import EvmYul.UInt256
 import EvmYul.MachineState
 
-import Mathlib.Data.Finmap
+import EvmYul.Imports.Finmap
 
 namespace EvmYul
 
