@@ -3,7 +3,7 @@ import EvmYul.UInt256
 import EvmYul.Wheels
 import Std.Data.TreeMap
 
-import Mathlib.Data.Multiset.Sort
+import EvmYul.Imports.MultisetSort
 
 namespace Lean.Json
 

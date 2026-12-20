@@ -21,9 +21,7 @@ import EvmYul.SpongeHash.Keccak256
 
 --
 
-import Mathlib.Data.BitVec
-import Mathlib.Data.Finmap
-import Mathlib.Data.List.Defs
+import EvmYul.Imports.Semantics
 import EvmYul.Data.Stack
 
 import EvmYul.Maps.AccountMap

@@ -1,16 +1,6 @@
 import Init.Data.Nat.Div
 import Std.Tactic.BVDecide
-import Mathlib.Data.Nat.Basic
-import Mathlib.Data.Fin.Basic
-import Mathlib.Data.Vector.Basic
-import Mathlib.Algebra.Group.Defs
-import Mathlib.Algebra.GroupWithZero.Defs
-import Mathlib.Algebra.Ring.Basic
-import Mathlib.Algebra.Order.Floor.Defs
-import Mathlib.Algebra.Order.Floor.Ring
-import Mathlib.Algebra.Order.Floor.Semiring
-import Mathlib.Data.ZMod.Defs
-import Mathlib.Tactic.Ring
+import EvmYul.Imports.Word
 
 namespace EvmYul
 

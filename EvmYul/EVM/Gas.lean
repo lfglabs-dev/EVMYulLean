@@ -1,4 +1,4 @@
-import Mathlib.Data.Nat.Log
+import EvmYul.Imports.NatLog
 
 import EvmYul.EVM.State
 import EvmYul.StateOps

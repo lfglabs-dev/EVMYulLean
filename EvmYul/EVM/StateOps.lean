@@ -1,4 +1,4 @@
-import Mathlib.Data.List.Intervals
+import EvmYul.Imports.Intervals
 
 import EvmYul.UInt256
 import EvmYul.EVM.State
