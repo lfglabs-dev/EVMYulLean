@@ -1,4 +1,4 @@
-import Mathlib.Data.Nat.Log
+import EvmYul.Imports.NatLog
 
 import EvmYul.Maps.AccountMap
 import EvmYul.UInt256
