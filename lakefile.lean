@@ -11,7 +11,9 @@ package «evmyul» {
 
 def cloneWithCache (pkg : NPackage __name__) (dirname url : String) : FetchM (Job GitRepo) := do
   let repoDir : GitRepo := ⟨pkg.dir / dirname⟩
-  if !(← repoDir.dir.pathExists) then dbg_trace s!"Cloning: {url}"; GitRepo.clone url repoDir
+  if !(← repoDir.dir.pathExists) then
+    dbg_trace s!"Cloning: {url}"
+    GitRepo.clone url repoDir
   return pure repoDir
 
 target cloneSha2 pkg : GitRepo := cloneWithCache pkg "sha2" "https://github.com/amosnier/sha-2.git"
